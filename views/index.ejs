@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopify Sale Rotator</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Simple one-store Shopify pricing app</p>
+        <h1>Sale Rotator</h1>
+        <p class="subtle">
+          Connected shop: <strong><%= shop.name %></strong>
+          <% if (shop.myshopifyDomain) { %>
+            · <%= shop.myshopifyDomain %>
+          <% } %>
+          <% if (shop.currencyCode) { %>
+            · <%= shop.currencyCode %>
+          <% } %>
+        </p>
+      </div>
+      <div class="hero-actions">
+        <form method="post" action="/run-now">
+          <button class="btn btn-primary" type="submit">Run auto sale now</button>
+        </form>
+        <form method="post" action="/reset-now">
+          <button class="btn" type="submit">Reset active auto sale</button>
+        </form>
+      </div>
+    </header>
+
+    <% if (message) { %>
+      <div class="alert success"><%= message %></div>
+    <% } %>
+    <% if (error) { %>
+      <div class="alert error"><%= error %></div>
+    <% } %>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Schedule and pricing settings</h2>
+        <form method="post" action="/settings" class="stack">
+          <label class="checkbox-row">
+            <input type="checkbox" name="enabled" <%= settings.enabled ? 'checked' : '' %> />
+            <span>Enable scheduled runs</span>
+          </label>
+
+          <div class="two-col">
+            <label>
+              <span>Frequency</span>
+              <select name="frequency">
+                <option value="daily" <%= settings.frequency === 'daily' ? 'selected' : '' %>>Daily</option>
+                <option value="weekly" <%= settings.frequency === 'weekly' ? 'selected' : '' %>>Weekly</option>
+              </select>
+            </label>
+            <label>
+              <span>Run time</span>
+              <input type="time" name="runTime" value="<%= settings.runTime %>" />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              <span>Weekly run day</span>
+              <select name="runWeekday">
+                <option value="1" <%= Number(settings.runWeekday) === 1 ? 'selected' : '' %>>Monday</option>
+                <option value="2" <%= Number(settings.runWeekday) === 2 ? 'selected' : '' %>>Tuesday</option>
+                <option value="3" <%= Number(settings.runWeekday) === 3 ? 'selected' : '' %>>Wednesday</option>
+                <option value="4" <%= Number(settings.runWeekday) === 4 ? 'selected' : '' %>>Thursday</option>
+                <option value="5" <%= Number(settings.runWeekday) === 5 ? 'selected' : '' %>>Friday</option>
+                <option value="6" <%= Number(settings.runWeekday) === 6 ? 'selected' : '' %>>Saturday</option>
+                <option value="7" <%= Number(settings.runWeekday) === 7 ? 'selected' : '' %>>Sunday</option>
+              </select>
+            </label>
+            <label>
+              <span>Timezone</span>
+              <input type="text" name="timezone" value="<%= settings.timezone %>" />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              <span>Selection mode</span>
+              <select name="selectionMode">
+                <option value="count" <%= settings.selectionMode === 'count' ? 'selected' : '' %>>Fixed product count</option>
+                <option value="percent" <%= settings.selectionMode === 'percent' ? 'selected' : '' %>>Percent of eligible products</option>
+              </select>
+            </label>
+            <label>
+              <span>Selection value</span>
+              <input type="number" step="1" min="1" name="selectionValue" value="<%= settings.selectionValue %>" />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              <span>Minimum discount %</span>
+              <input type="number" step="0.01" min="0" name="minDiscountPercent" value="<%= settings.minDiscountPercent %>" />
+            </label>
+            <label>
+              <span>Maximum discount %</span>
+              <input type="number" step="0.01" min="0" name="maxDiscountPercent" value="<%= settings.maxDiscountPercent %>" />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              <span>Rounding</span>
+              <select name="roundMode">
+                <option value="none" <%= settings.roundMode === 'none' ? 'selected' : '' %>>Normal cents</option>
+                <option value="whole" <%= settings.roundMode === 'whole' ? 'selected' : '' %>>Whole dollars</option>
+                <option value="x99" <%= settings.roundMode === 'x99' ? 'selected' : '' %>>End in .99</option>
+              </select>
+            </label>
+            <label>
+              <span>Minimum final price floor</span>
+              <input type="number" step="0.01" min="0" name="minPriceFloor" value="<%= settings.minPriceFloor %>" />
+            </label>
+          </div>
+
+          <button class="btn btn-primary" type="submit">Save settings</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Add exclusion</h2>
+        <p class="subtle">Use Shopify handles for products and collections. Use exact text for tag, vendor, and product type.</p>
+        <form method="post" action="/exclusions" class="stack">
+          <div class="two-col">
+            <label>
+              <span>Exclude by</span>
+              <select name="scopeType">
+                <option value="product">Product handle</option>
+                <option value="collection">Collection handle</option>
+                <option value="tag">Tag</option>
+                <option value="vendor">Vendor</option>
+                <option value="product_type">Product type</option>
+              </select>
+            </label>
+            <label>
+              <span>Value</span>
+              <input type="text" name="value" placeholder="example-handle" required />
+            </label>
+          </div>
+          <label>
+            <span>Notes</span>
+            <input type="text" name="notes" placeholder="Optional" />
+          </label>
+          <button class="btn" type="submit">Save exclusion</button>
+        </form>
+
+        <div class="table-wrap top-gap">
+          <table>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Notes</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!exclusions.length) { %>
+                <tr><td colspan="4" class="subtle">No exclusions yet.</td></tr>
+              <% } %>
+              <% exclusions.forEach((item) => { %>
+                <tr>
+                  <td><%= item.scope_type %></td>
+                  <td><%= item.value %></td>
+                  <td><%= item.notes %></td>
+                  <td>
+                    <form method="post" action="/exclusions/<%= item.id %>/delete">
+                      <button class="btn btn-small" type="submit">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Manual price lock</h2>
+        <p class="subtle">These products or collections are kept out of the random auto-sale pool. Apply them only when you want them live.</p>
+        <form method="post" action="/manual-overrides" class="stack">
+          <div class="two-col">
+            <label>
+              <span>Scope</span>
+              <select name="scopeType">
+                <option value="product">Product handle</option>
+                <option value="collection">Collection handle</option>
+              </select>
+            </label>
+            <label>
+              <span>Value</span>
+              <input type="text" name="value" placeholder="example-handle" required />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              <span>Pricing mode</span>
+              <select name="pricingMode">
+                <option value="percent_off">Percent off</option>
+                <option value="fixed_price">Fixed price</option>
+              </select>
+            </label>
+            <label>
+              <span>Percent off</span>
+              <input type="number" step="0.01" min="0" name="percentOff" placeholder="15" />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              <span>Fixed price</span>
+              <input type="number" step="0.01" min="0" name="fixedPrice" placeholder="49.99" />
+            </label>
+            <label class="checkbox-row low-align">
+              <input type="checkbox" name="active" checked />
+              <span>Active</span>
+            </label>
+          </div>
+
+          <label>
+            <span>Notes</span>
+            <input type="text" name="notes" placeholder="Optional" />
+          </label>
+
+          <button class="btn" type="submit">Save manual override</button>
+        </form>
+
+        <div class="table-wrap top-gap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Scope</th>
+                <th>Value</th>
+                <th>Mode</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!manualOverrides.length) { %>
+                <tr><td colspan="7" class="subtle">No manual overrides yet.</td></tr>
+              <% } %>
+              <% manualOverrides.forEach((item) => { %>
+                <tr>
+                  <td><%= item.id %></td>
+                  <td><%= item.scope_type %></td>
+                  <td><%= item.value %></td>
+                  <td><%= item.pricing_mode %></td>
+                  <td>
+                    <% if (item.pricing_mode === 'percent_off') { %>
+                      <%= item.percent_off %>%
+                    <% } else { %>
+                      <%= item.fixed_price %>
+                    <% } %>
+                  </td>
+                  <td><%= item.active ? 'Active' : 'Inactive' %></td>
+                  <td>
+                    <div class="row-actions">
+                      <form method="post" action="/manual-overrides/<%= item.id %>/apply">
+                        <button class="btn btn-small" type="submit">Apply</button>
+                      </form>
+                      <form method="post" action="/manual-overrides/<%= item.id %>/restore">
+                        <button class="btn btn-small" type="submit">Restore</button>
+                      </form>
+                      <form method="post" action="/manual-overrides/<%= item.id %>/delete">
+                        <button class="btn btn-small" type="submit">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recent sale cycles</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Started</th>
+                <th>Completed</th>
+                <th>Mode</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!saleCycles.length) { %>
+                <tr><td colspan="6" class="subtle">No sale cycles yet.</td></tr>
+              <% } %>
+              <% saleCycles.forEach((item) => { %>
+                <tr>
+                  <td><%= item.id %></td>
+                  <td><%= item.schedule_reason %></td>
+                  <td><%= item.status %></td>
+                  <td><%= item.started_at %></td>
+                  <td><%= item.completed_at || '-' %></td>
+                  <td><%= item.selection_mode %> / <%= item.selection_value %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card span-2">
+        <h2>Recent log</h2>
+        <div class="log-box">
+          <% logs.forEach((item) => { %>
+            <div class="log-line">
+              <span class="log-time"><%= item.created_at %></span>
+              <span class="log-level"><%= item.level.toUpperCase() %></span>
+              <span><%= item.message %></span>
+            </div>
+          <% }) %>
+          <% if (!logs.length) { %>
+            <div class="subtle">No logs yet.</div>
+          <% } %>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>
